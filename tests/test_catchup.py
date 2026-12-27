@@ -113,6 +113,25 @@ class CatchupTest(unittest.TestCase):
         self.assertEqual(catchup.project_glob(vault, home), os.path.join(home, ".claude", "projects", name[:200] + "*"))
         shutil.rmtree(home, ignore_errors=True)
 
+    def test_claude_config_dir_is_used_when_set(self):
+        home = tempfile.mkdtemp()
+        config_dir = os.path.join(home, "custom-claude")
+        vault = os.path.join(home, "vault")
+        name = re.sub(r"[^A-Za-z0-9]", "-", os.path.realpath(vault))
+        folder = os.path.join(config_dir, "projects", name)
+        write_session(os.path.join(folder, "older.jsonl"), "found via config dir", time.time() - 60)
+        old = os.environ.get("CLAUDE_CONFIG_DIR")
+        os.environ["CLAUDE_CONFIG_DIR"] = config_dir
+        try:
+            self.assertEqual(catchup.project_glob(vault, home),
+                             os.path.join(config_dir, "projects", name + "*"))
+        finally:
+            if old is None:
+                os.environ.pop("CLAUDE_CONFIG_DIR", None)
+            else:
+                os.environ["CLAUDE_CONFIG_DIR"] = old
+        shutil.rmtree(home, ignore_errors=True)
+
     def test_a_transcript_with_invalid_utf8_is_still_read(self):
         path = os.path.join(self.proj, "older-a.jsonl")
         with open(path, "ab") as f:
